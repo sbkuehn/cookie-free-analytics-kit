@@ -1,4 +1,4 @@
-# cookie-free-analytics-kit
+# Cookie Free Analytics Kit
 
 Shannon Eldridge-Kuehn, December 26, 2026
 
