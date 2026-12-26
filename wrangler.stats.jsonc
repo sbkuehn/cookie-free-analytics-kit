@@ -1,0 +1,24 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Private stats page. Cloudflare Access guards the address, plus the Worker checks Access's pass too.
+  "name": "your-site-stats",
+  "main": "stats.js",
+  "compatibility_date": "2026-12-26",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "stats.example.com", "custom_domain": true }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "site-analytics",
+      // The same database_id as wrangler.jsonc
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ],
+  "vars": {
+    "SITE": "example.com",
+    "TIME_ZONE": "America/Chicago",
+    "TEAM_DOMAIN": "yourteam.cloudflareaccess.com",
+    "ACCESS_AUD": "paste-the-application-audience-tag-here"
+  }
+}

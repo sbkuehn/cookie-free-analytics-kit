@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Site stats</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root { --bg:#0E1722; --card:#131F2D; --border:#1D2B3A; --strong:#2A3B4D; --accent:#E8A33D; --heading:#F2F6F9; --text:#DCE6EE; --body:#B4C4D2; --muted:#93A8BA; --good:#5CC48D; --bad:#E5766A;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, monospace; --sans:"Inter", system-ui, sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 32px 24px 64px; }
+header.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px 24px; margin-bottom: 8px; }
+.prompt { font-family: var(--mono); color: var(--accent); font-size: 13px; margin: 0 0 6px; }
+h1 { margin: 0; font-size: 34px; letter-spacing: -0.5px; color: var(--heading); }
+.takeaway { color: var(--body); margin: 10px 0 28px; max-width: 760px; }
+.takeaway b { color: var(--heading); font-weight: 600; }
+.periods { display: flex; gap: 6px; flex-wrap: wrap; }
+.periods button { font: 500 13px var(--mono); color: var(--muted); background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; cursor: pointer; min-height: 36px; }
+.periods button[aria-pressed="true"] { color: #0E1722; background: var(--accent); border-color: var(--accent); }
+.periods button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.tile, .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
+.tile { padding: 16px 18px; }
+.tile .label { font-size: 13px; color: var(--muted); }
+.tile .value { font-size: 30px; font-weight: 700; color: var(--heading); font-variant-numeric: tabular-nums; margin: 4px 0 2px; }
+.tile .change { font: 12.5px var(--mono); color: var(--muted); }
+.change.up { color: var(--good); } .change.down { color: var(--bad); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; margin-top: 16px; }
+.card { padding: 18px 20px; min-width: 0; }
+.card.wide { grid-column: 1 / -1; }
+.card h2 { margin: 0 0 4px; font-size: 16px; color: var(--heading); font-weight: 600; }
+.card .sub { margin: 0 0 14px; font-size: 13px; color: var(--muted); }
+.chart { position: relative; min-height: 220px; }
+.chart svg { display: block; width: 100%; height: 220px; overflow: visible; }
+.chart .axis { font: 11px var(--mono); fill: var(--muted); }
+.tip { position: absolute; pointer-events: none; background: #0B121B; border: 1px solid var(--strong); border-radius: 6px; padding: 8px 10px; font: 12px var(--mono); color: var(--text); white-space: nowrap; display: none; z-index: 2; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { font: 500 12px var(--mono); color: var(--muted); white-space: nowrap; }
+td.t { white-space: nowrap; color: var(--body); }
+td:first-child { min-width: 240px; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td a { color: var(--text); text-decoration: none; } td a:hover { color: var(--accent); text-decoration: underline; }
+.bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; margin-bottom: 9px; }
+.bar .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.bar .num { font: 13px var(--mono); color: var(--body); }
+.bar .track { grid-column: 1 / -1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+.bar .fill { height: 100%; background: var(--accent); border-radius: 3px; }
+.empty { color: var(--muted); font-size: 14px; margin: 6px 0; }
+.foot { margin-top: 28px; color: var(--muted); font-size: 13px; }
+.foot code { font-family: var(--mono); color: var(--body); }
+.error { color: var(--bad); }
+@media (max-width: 560px) { h1 { font-size: 28px; } .tile .value { font-size: 26px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <p class="prompt">$ cat ~/site/stats</p>
+      <h1>Who's reading</h1>
+    </div>
+    <div class="periods" role="group" aria-label="Time period">
+      <button type="button" data-days="7">7 days</button>
+      <button type="button" data-days="30">30 days</button>
+      <button type="button" data-days="90">90 days</button>
+      <button type="button" data-days="365">1 year</button>
+      <button type="button" data-days="0" hidden>All time</button>
+    </div>
+  </header>
+  <p class="takeaway" id="takeaway">Loading…</p>
+
+  <section class="tiles" id="tiles" aria-label="Totals"></section>
+
+  <section class="card wide">
+    <h2 id="daily-title">Visits by day</h2>
+    <p class="sub">Bars are visits. Point at a bar for page views and reading time.</p>
+    <div class="chart" id="daily"></div>
+  </section>
+
+  <div class="grid">
+    <section class="card wide">
+      <h2>Posts people opened</h2>
+      <p class="sub">Finished means they reached 75% of the post and stayed at least a quarter of its reading time.</p>
+      <div class="scroll" id="posts"></div>
+    </section>
+    <section class="card"><h2>Where visits came from</h2><p class="sub">The site that sent them, or a link's utm_source.</p><div id="sources"></div></section>
+    <section class="card"><h2>Topics</h2><p class="sub">Post opens by topic.</p><div id="topics"></div></section>
+    <section class="card"><h2>Other pages</h2><p class="sub">Home, about, code, and the rest.</p><div id="pages"></div></section>
+    <section class="card"><h2>Devices</h2><p class="sub">Visits by device.</p><div id="devices"></div></section>
+    <section class="card"><h2>Countries</h2><p class="sub">Visits by country.</p><div id="countries"></div></section>
+    <section class="card"><h2>Searched on the site</h2><p class="sub">What people typed into search.</p><div id="search"></div></section>
+    <section class="card"><h2>Links clicked out</h2><p class="sub">Companion repos and other sites.</p><div id="link"></div></section>
+    <section class="card"><h2>Code copied</h2><p class="sub">Copy button presses, by language.</p><div id="copy"></div></section>
+    <section class="card"><h2>Missing pages hit</h2><p class="sub">Addresses that led to the not found page.</p><div id="missing"></div></section>
+    <section class="card wide">
+      <h2>All-time favorites</h2>
+      <p class="sub" id="alltime-sub">Views counted here, plus any history you imported.</p>
+      <div class="scroll" id="alltime"></div>
+    </section>
+  </div>
+  <p class="foot">Data lives in your own D1 database in Cloudflare. Visitor codes reset daily, so a returning reader counts once per day.</p>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const num = (n) => Number(n || 0).toLocaleString("en-US");
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+function dur(s) { s = Math.round(Number(s) || 0); if (s < 60) return s + "s"; const m = Math.floor(s / 60), r = s % 60; if (m < 60) return m + "m " + String(r).padStart(2, "0") + "s"; return Math.floor(m / 60) + "h " + (m % 60) + "m"; }
+const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0) + "%";
+const day = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+let site = null; // filled in from the summary, so post links open on your site
+const safeHref = (p) => (site && typeof p === "string" && p.startsWith("/") && !p.startsWith("//")) ? "https://" + site + p : null;
+
+let current = 30, last = null;
+try { current = Number(localStorage.getItem("stats-days")) || 30; } catch (e) {}
+
+document.querySelectorAll(".periods button").forEach((b) => b.addEventListener("click", () => load(Number(b.dataset.days))));
+const longDay = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+const periodName = (d) => d.all ? "since " + longDay(d.firstDay) : d.days === 365 ? "last year" : "last " + d.days + " days";
+
+async function load(days) {
+  current = days;
+  try { localStorage.setItem("stats-days", days); } catch (e) {}
+  document.querySelectorAll(".periods button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.days) === days)));
+  $("takeaway").textContent = "Loading…";
+  try {
+    const res = await fetch("/api/summary?days=" + days, { credentials: "same-origin" });
+    if (!res.ok) throw new Error("The stats didn't load (" + res.status + "). Refresh to sign in again.");
+    last = await res.json();
+    site = /^[a-z0-9.-]+$/.test(last.site || "") ? last.site : null;
+    last.all = days === 0;
+    // Offer "All time" once the stats cover more than a year
+    const allButton = document.querySelector('.periods button[data-days="0"]');
+    if (allButton) allButton.hidden = last.span <= 365;
+    if (days === 0 && last.span <= 365) return load(365);
+    render(last);
+  } catch (err) {
+    $("takeaway").replaceChildren(el("span", "error", err.message));
+  }
+}
+
+function render(d) {
+  const n = d.now, b = d.before;
+  const avgVisit = n.visits ? n.seconds / n.visits : 0;
+  const avgVisitBefore = b.visits ? b.seconds / b.visits : 0;
+
+  // takeaway sentence
+  const t = $("takeaway"); t.replaceChildren();
+  if (!n.views) {
+    t.append("No visits counted " + periodName(d) + " yet.");
+  } else {
+    const top = d.posts[0];
+    t.append(el("b", "", num(n.visits)), " visits and ", el("b", "", num(n.finished)), " posts read to the end, " + periodName(d) + ".");
+    if (top) t.append(" Most opened: ", el("b", "", top.title), " (" + num(top.opens) + ").");
+  }
+
+  // tiles
+  const tiles = [
+    ["Visits", n.visits, b.visits, num],
+    ["Visitors", n.visitors, b.visitors, num],
+    ["Page views", n.views, b.views, num],
+    ["Time per visit", avgVisit, avgVisitBefore, dur],
+    ["Posts finished", n.finished, b.finished, num],
+    ["Finish rate", n.post_opens ? n.finished / n.post_opens : 0, b.post_opens ? b.finished / b.post_opens : 0, (v) => Math.round(v * 100) + "%"],
+  ];
+  $("tiles").replaceChildren(...tiles.map(([label, now, before, fmt]) => {
+    const tile = el("div", "tile");
+    tile.append(el("div", "label", label), el("div", "value", fmt(now)));
+    let text = "no data before", cls = "change";
+    if (d.all) text = "since " + longDay(d.firstDay);
+    else if (before) { const c = (now - before) / before; text = (c >= 0 ? "▲ " : "▼ ") + Math.abs(Math.round(c * 100)) + "% vs previous"; cls += c > 0 ? " up" : c < 0 ? " down" : ""; }
+    else if (now) text = "new this period";
+    tile.append(el("div", cls, text));
+    return tile;
+  }));
+
+  drawDaily(d);
+
+  // posts table
+  table($("posts"), ["Post", "Topic", "Opens", "Finished", "Rate", "Avg time", "Avg read"], d.posts, (r) => [
+    link(r.title, r.path), r.topic, num(r.opens), num(r.finished), pct(r.finished, r.opens), dur(r.avg_seconds), (r.avg_percent || 0) + "%",
+  ], [false, false, true, true, true, true, true]);
+
+  bars($("sources"), d.sources, "source", "visits");
+  bars($("topics"), d.topics, "topic", "opens");
+  bars($("pages"), d.pages, "title", "views");
+  bars($("devices"), d.devices, "device", "visits");
+  bars($("countries"), d.countries, "country", "visits");
+  for (const k of ["search", "link", "copy", "missing"]) bars($(k), d.actions[k], "item", "times");
+
+  const lt = d.lifetime;
+  const imported = Number(lt.old_views) > 0;
+  $("alltime-sub").textContent = (imported ? num(lt.old_views) + " imported views from your old platform, plus " : "") + num(lt.new_views) + " page views counted here" + (lt.first_day ? " since " + day(lt.first_day) : "") + ".";
+  const heads = imported ? ["Post", "Imported", "Here", "Total", "Likes", "Comments"] : ["Post", "Views"];
+  table($("alltime"), heads, d.allTime, (r) => imported
+    ? [link(r.title, r.path), num(r.old_views), num(r.new_views), num(r.old_views + r.new_views), num(r.likes), num(r.comments)]
+    : [link(r.title, r.path), num(r.new_views)],
+  imported ? [false, true, true, true, true, true] : [false, true]);
+}
+
+function link(text, path) {
+  const href = safeHref(path);
+  if (!href) return text;
+  const a = el("a", "", text); a.href = href; a.target = "_blank"; a.rel = "noopener"; return a;
+}
+
+function table(box, heads, rows, cells, numeric) {
+  if (!rows.length) { box.replaceChildren(el("p", "empty", "Nothing yet for this period.")); return; }
+  const t = el("table"), head = el("tr");
+  heads.forEach((h, i) => head.append(el("th", numeric[i] ? "n" : "", h)));
+  t.append(el("thead")); t.tHead.append(head);
+  const body = el("tbody");
+  for (const r of rows) {
+    const tr = el("tr");
+    cells(r).forEach((c, i) => { const td = el("td", numeric[i] ? "n" : i ? "t" : ""); td.append(c ?? ""); tr.append(td); });
+    body.append(tr);
+  }
+  t.append(body); box.replaceChildren(t);
+}
+
+function bars(box, rows, nameKey, valueKey) {
+  rows = rows || [];
+  if (!rows.length) { box.replaceChildren(el("p", "empty", "Nothing yet for this period.")); return; }
+  const max = Math.max(...rows.map((r) => Number(r[valueKey]) || 0), 1);
+  box.replaceChildren(...rows.map((r) => {
+    const row = el("div", "bar");
+    const name = String(r[nameKey] ?? "");
+    const label = el("span", "name", name); label.title = name;
+    const track = el("div", "track"), fill = el("div", "fill");
+    fill.style.width = ((Number(r[valueKey]) || 0) / max * 100) + "%";
+    track.append(fill);
+    row.append(label, el("span", "num", num(r[valueKey])), track);
+    return row;
+  }));
+}
+
+function drawDaily(d) {
+  const box = $("daily");
+  const byDay = new Map(d.daily.map((r) => [r.day, r]));
+  const daily = [];
+  for (let t = new Date(d.start + "T12:00:00"); t <= new Date(d.end + "T12:00:00"); t.setDate(t.getDate() + 1)) {
+    const key = t.toLocaleDateString("en-CA");
+    daily.push(byDay.get(key) || { day: key, visits: 0, views: 0, seconds: 0 });
+  }
+  // Past about four months, one bar per week; past two years, one per month
+  const unit = daily.length > 730 ? "month" : daily.length > 120 ? "week" : "day";
+  const groups = new Map();
+  for (const r of daily) {
+    const t = new Date(r.day + "T12:00:00");
+    if (unit === "week") t.setDate(t.getDate() - ((t.getDay() + 6) % 7));
+    if (unit === "month") t.setDate(1);
+    const key = t.toLocaleDateString("en-CA");
+    const g = groups.get(key) || { day: key, visits: 0, views: 0, seconds: 0 };
+    g.visits += r.visits; g.views += r.views; g.seconds += r.seconds;
+    groups.set(key, g);
+  }
+  const all = [...groups.values()];
+  const when = (k) => unit === "month" ? new Date(k + "T12:00:00").toLocaleDateString("en-US", { month: "short", year: "numeric" }) : unit === "week" ? "Week of " + day(k) : day(k);
+  const heading = document.querySelector("#daily-title");
+  if (heading) heading.textContent = "Visits by " + unit;
+  const W = Math.max(box.clientWidth, 280), H = 220, L = 34, B = 22, T = 8;
+  const max = Math.max(...all.map((r) => r.visits), 1);
+  const step = (W - L) / all.length, bw = Math.max(1, step * 0.7);
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Visits per " + unit + " from " + day(d.start) + " to " + day(d.end));
+  const ticks = [0, Math.ceil(max / 2), max];
+  for (const v of ticks) {
+    const y = H - B - (v / max) * (H - B - T);
+    const line = document.createElementNS(ns, "line");
+    Object.entries({ x1: L, x2: W, y1: y, y2: y, stroke: "#1D2B3A" }).forEach(([k, val]) => line.setAttribute(k, val));
+    const txt = document.createElementNS(ns, "text");
+    Object.entries({ x: L - 6, y: y + 4, "text-anchor": "end", class: "axis" }).forEach(([k, val]) => txt.setAttribute(k, val));
+    txt.textContent = v; svg.append(line, txt);
+  }
+  const every = Math.ceil(all.length / Math.max(2, Math.floor((W - L) / 70)));
+  const tip = el("div", "tip");
+  all.forEach((r, i) => {
+    const h = (r.visits / max) * (H - B - T);
+    const x = L + i * step + (step - bw) / 2;
+    const rect = document.createElementNS(ns, "rect");
+    Object.entries({ x, y: H - B - h, width: bw, height: Math.max(h, r.visits ? 1 : 0), rx: Math.min(2, bw / 2), fill: "#E8A33D" }).forEach(([k, v]) => rect.setAttribute(k, v));
+    const hit = document.createElementNS(ns, "rect");
+    Object.entries({ x: L + i * step, y: T, width: step, height: H - B - T, fill: "transparent" }).forEach(([k, v]) => hit.setAttribute(k, v));
+    hit.addEventListener("pointerenter", () => {
+      tip.textContent = when(r.day) + " · " + num(r.visits) + " visits · " + num(r.views) + " views · " + dur(r.seconds) + " reading";
+      tip.style.display = "block";
+      const left = Math.min(Math.max(0, (x / W) * box.clientWidth - tip.offsetWidth / 2), box.clientWidth - tip.offsetWidth);
+      tip.style.left = left + "px"; tip.style.top = "0px";
+      rect.setAttribute("fill", "#F2B860");
+    });
+    hit.addEventListener("pointerleave", () => { tip.style.display = "none"; rect.setAttribute("fill", "#E8A33D"); });
+    svg.append(rect, hit);
+    if (i % every === 0) {
+      const lbl = document.createElementNS(ns, "text");
+      Object.entries({ x: L + i * step + step / 2, y: H - 4, "text-anchor": "middle", class: "axis" }).forEach(([k, v]) => lbl.setAttribute(k, v));
+      lbl.textContent = unit === "month" ? new Date(r.day + "T12:00:00").toLocaleDateString("en-US", { month: "short", year: "2-digit" }) : day(r.day); svg.append(lbl);
+    }
+  });
+  box.replaceChildren(svg, tip);
+}
+
+let resizeTimer;
+addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => last && drawDaily(last), 150); });
+load(current);
+</script>
+</body>
+</html>

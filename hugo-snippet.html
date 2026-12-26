@@ -1,0 +1,9 @@
+{{- /*
+  Loads beacon.js on live builds only. Save as layouts/_partials/analytics.html, then add
+  {{ partial "analytics.html" . }} just before </body> in your base template.
+  Copy beacon.js into your site's static/ folder so Hugo publishes it at /beacon.js.
+*/ -}}
+{{- if hugo.IsProduction -}}
+{{- $host := (urls.Parse site.BaseURL).Host -}}
+<script src="/beacon.js" data-hosts="{{ $host }} www.{{ $host }}" defer></script>
+{{- end -}}

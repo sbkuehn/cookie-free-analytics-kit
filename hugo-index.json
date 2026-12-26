@@ -1,0 +1,18 @@
+{{- /*
+  Lists every page's title plus topic for collect.js, which never trusts titles sent by
+  the browser. Save this file as layouts/home.json in your Hugo site, then add JSON to
+  the home outputs in hugo.toml:  [outputs] home = ["HTML", "RSS", "JSON"]
+  The build then writes public/index.json. Posts get a topic from their first entry in
+  "topics" (or "tags"), which marks them as posts in the stats.
+*/ -}}
+{{- $pages := dict "/" (dict "title" "Home") -}}
+{{- range site.Pages -}}
+  {{- if not .IsHome -}}
+    {{- $page := dict "title" .Title -}}
+    {{- if .IsPage -}}
+      {{- with or .Params.topics .Params.tags -}}{{- $page = merge $page (dict "topic" (index . 0)) -}}{{- end -}}
+    {{- end -}}
+    {{- $pages = merge $pages (dict .RelPermalink $page) -}}
+  {{- end -}}
+{{- end -}}
+{{- $pages | jsonify -}}
