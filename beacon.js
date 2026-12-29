@@ -23,16 +23,28 @@
   }
   window.reportVisit = report;
 
-  // Optional: total views next to a post title. Put data-views on the element that should show it.
-  var line = document.querySelector("[data-views]");
-  if (line && window.fetch) {
-    fetch("/api/views?path=" + encodeURIComponent(location.pathname))
+  // Optional: total views. An empty element with data-views shows the count for the page it's on.
+  // Add data-views-for="/post/my-first-post/" to show another page's count, such as on a post card.
+  // Give data-views a number, such as data-views="100", to hide counts below that number.
+  function show(line, views) {
+    if (views >= (Number(line.dataset.views) || 0)) line.textContent = views.toLocaleString() + (views === 1 ? " view" : " views");
+  }
+  function counts(address, use) {
+    // no-store skips any old count this browser saved earlier
+    fetch(address, { cache: "no-store" })
       .then(function (answer) { return answer.ok ? answer.json() : null; })
-      .then(function (total) {
-        var least = Number(line.dataset.views) || 0;
-        if (total && total.views >= least) line.textContent = total.views.toLocaleString() + " views";
-      })
+      .then(function (found) { if (found) use(found); })
       .catch(function () {});
+  }
+  var line = document.querySelector("[data-views]:not([data-views-for])");
+  if (line && window.fetch) {
+    counts("/api/views?path=" + encodeURIComponent(location.pathname), function (total) { show(line, total.views); });
+  }
+  var cards = document.querySelectorAll("[data-views-for]");
+  if (cards.length && window.fetch) {
+    counts("/api/views-all", function (totals) {
+      cards.forEach(function (card) { show(card, totals[card.dataset.viewsFor] || 0); });
+    });
   }
 
   if (!visit) return;
