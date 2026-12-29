@@ -15,12 +15,16 @@ const ACTIONS = new Map([
   ["link", { drop: /[^a-z0-9./_-]/g, length: 120 }],
   ["missing", { drop: /./g, length: 0 }],
 ]);
+// How long view counts are reused before the database is asked again. One second keeps them
+// close to live. On a busy site, raise max-age (300 is five minutes) to read the database less.
+const KEEP = { "Cache-Control": "public, max-age=1" };
 let pages; // path -> title plus topic, read from /index.json in your site build
 
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === "/api/views") return countViews(request, env, ctx, url);
+    if (url.pathname === "/api/views-all") return countAllViews(request, env, ctx, url);
     if (url.pathname !== "/api/visit") return env.ASSETS.fetch(request);
     if (request.method !== "POST") return reply(405);
 
@@ -44,7 +48,7 @@ export default {
   },
 };
 
-// Total views for one page: imported history plus views counted here, cached for five minutes
+// Total views for one page: imported history plus views counted here, reused for as long as KEEP says
 async function countViews(request, env, ctx, url) {
   if (request.method !== "GET") return reply(405);
   const path = url.searchParams.get("path") || "";
@@ -53,19 +57,54 @@ async function countViews(request, env, ctx, url) {
 
   const key = new Request(`${url.origin}/api/views?path=${encodeURIComponent(path)}`);
   const saved = await caches.default.match(key);
-  if (saved) return saved;
+  if (saved) return fresh(saved);
   try {
     const views = await env.DB.prepare(
       `SELECT COALESCE((SELECT views FROM history WHERE path = ?1), 0)
             + (SELECT COUNT(*) FROM views WHERE path = ?1) AS views`,
     ).bind(path).first("views");
-    const answer = Response.json({ views }, { headers: { "Cache-Control": "public, max-age=300" } });
+    const answer = Response.json({ views }, { headers: KEEP });
     ctx.waitUntil(caches.default.put(key, answer.clone()));
-    return answer;
+    return fresh(answer);
   } catch (error) {
     console.error("Views not counted:", error.message);
     return reply(503);
   }
+}
+
+// Total views for every page at once, for post cards on a home page or post list.
+// Same numbers as /api/views, in one request.
+async function countAllViews(request, env, ctx, url) {
+  if (request.method !== "GET") return reply(405);
+  const key = new Request(`${url.origin}/api/views-all`);
+  const saved = await caches.default.match(key);
+  if (saved) return fresh(saved);
+  try {
+    await loadPages(env, url);
+    const { results } = await env.DB.prepare(
+      `SELECT path, SUM(views) AS views FROM (
+         SELECT path, views FROM history
+         UNION ALL
+         SELECT path, COUNT(*) FROM views GROUP BY path
+       ) GROUP BY path`,
+    ).all();
+    const totals = {};
+    for (const row of results) if (Object.hasOwn(pages, row.path)) totals[row.path] = row.views;
+    const answer = Response.json(totals, { headers: KEEP });
+    ctx.waitUntil(caches.default.put(key, answer.clone()));
+    return fresh(answer);
+  } catch (error) {
+    console.error("Views not counted:", error.message);
+    return reply(503);
+  }
+}
+
+// Browsers never keep a count. Cloudflare can stretch a short max-age to your zone's Browser
+// Cache TTL (four hours by default) on reused answers, so the header is replaced here.
+function fresh(answer) {
+  const copy = new Response(answer.body, answer);
+  copy.headers.set("Cache-Control", "no-store");
+  return copy;
 }
 
 async function loadPages(env, url) {

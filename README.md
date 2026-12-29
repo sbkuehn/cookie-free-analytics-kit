@@ -1,6 +1,6 @@
 # Cookie Free Analytics Kit
 
-Shannon Eldridge-Kuehn, December 26, 2026
+Shannon Eldridge-Kuehn, December 26, 2026 (updated December 29, 2026)
 
 Page views, reading time, plus a private stats page for a static site on Cloudflare Workers, with no cookies, no banner, plus no third-party tracker. This is the analytics setup behind my blog, [Wrong Roads Worth Taking](https://wrongroadsworthtaking.com), with my domain, database, plus Access settings swapped for placeholders you fill in.
 
@@ -120,7 +120,8 @@ The script can count views on any page with no extra markup. To measure reading,
 | `data-minutes="7"` | The element wrapping the post, such as `<article>` | Estimated reading time. Hugo gives you `{{ .ReadingTime }}`. |
 | `data-read` | The element holding the post's text | Scroll depth is measured against this element. |
 | `data-missing` | Any element on your 404 page | Saves the address as a missing page instead of a view. |
-| `data-views="100"` | An empty element near the post title | Shows the post's total views once they reach that number. Leave out to skip. |
+| `data-views` | An empty element near the post title | Shows the total views for the page it's on. Set a number, such as `data-views="100"`, to hide counts below that number. |
+| `data-views-for="/post/my-first-post/"` | An empty element on a post card | Shows the total views for the post at that address. |
 | `data-copy="bash"` | A code block | Saves the language when someone copies code from the block. |
 | `id="search"` | Your search box | Saves what people search for, after they stop typing. |
 
@@ -131,10 +132,23 @@ Here's how a Hugo post template might look:
 ```go-html-template
 <article data-minutes="{{ .ReadingTime }}">
   <h1>{{ .Title }}</h1>
-  <p class="meta"><span data-views="100"></span></p>
+  <p class="meta"><span data-views></span></p>
   <div data-read>{{ .Content }}</div>
 </article>
 ```
+
+To show counts on your home page or post list, add an empty element to each card. The page script fetches every count in one request, no matter how many cards are on the page:
+
+```go-html-template
+<article class="card">
+  <h3><a href="{{ .RelPermalink }}">{{ .Title }}</a></h3>
+  <p class="meta"><span data-views-for="{{ .RelPermalink }}"></span></p>
+</article>
+```
+
+View counts are never more than about a second old when a page loads. That timing lives in `KEEP` near the top of `collect.js`. Card counts read every saved view each time the second runs out, which adds up on a busy site. If your [D1 usage](https://developers.cloudflare.com/d1/platform/pricing/) climbs, raise `max-age=1` to something like `max-age=300` for five minutes.
+
+Anyone can open `/api/views` or `/api/views-all` and see your view totals. Everything else stays behind the private stats page.
 
 ## Step 6: Add the collector to your site's Worker
 
@@ -210,7 +224,7 @@ node import-history.mjs your-history.csv > history.sql
 npx wrangler d1 execute site-analytics --remote --file=history.sql
 ```
 
-Running the import again replaces rows rather than adding to them, so you can fix the CSV then run both commands again. Imported views show up in the stats page's all-time table, plus in the `data-views` count under each post.
+Running the import again replaces rows rather than adding to them, so you can fix the CSV then run both commands again. Imported views show up in the stats page's all-time table, plus in the `data-views` and `data-views-for` counts on your site.
 
 ## Try everything on your own computer first
 
@@ -261,6 +275,8 @@ SELECT path, COUNT(*) AS times FROM actions WHERE kind = 'missing' GROUP BY path
 | `/api/visit` answers 204, but nothing saves | The collector drops reports it can't match. Check that `SITE` matches your domain, then check that `/index.json` loads plus lists the page you visited, slashes included. |
 | `/api/visit` answers 404 | `run_worker_first` is missing from `assets`, so the request never reaches the collector. |
 | `D1_ERROR: no such table: views` | The tables went into the local copy only. Run Step 2 again with `--remote`. |
+| View counts look hours old | Copy the latest `collect.js` and `beacon.js` into your site, then deploy again. Earlier copies let Cloudflare's Browser Cache TTL keep old counts in the browser. |
+| A card says "0 views" on a post people have read | The address in `data-views-for` has to match the post's address in `/index.json` exactly, slashes included. |
 | Reading time stays at 0 | Reading time goes out when you leave the page or switch tabs. Wait a few seconds after switching, then check again. |
 | The stats page says `Not allowed` after you sign in | `ACCESS_AUD` or `TEAM_DOMAIN` doesn't match the Access application. Copy both again, then redeploy the stats Worker. |
 | Days look shifted by a few hours | `TIME_ZONE` is unset or different between the two Workers. Set the same zone in both. |
